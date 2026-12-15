@@ -18,7 +18,9 @@ main.rs ──────────────► app.rs (estado + navegaç�
                            │
                            ├──► metrics.rs   (médias, tendência, benchmarks, diagnóstico)
                            │
-                           └──► training.rs  (drills, rotina, bloco, checklists)
+                           ├──► training.rs  (drills, rotina, bloco, checklists)
+                           │
+                           └──► icon.rs      (ícone da janela, desenhado em código)
 ```
 
 Dependências apontam só para baixo. `metrics` e `training` não conhecem `ui`; `model` não conhece
@@ -28,6 +30,14 @@ nada além de `chrono` e `serde`.
 
 O crate expõe a biblioteca (`cs2_coach`) além do binário. Isso permite testes de integração e um
 futuro segundo front-end (CLI, WASM, mobile) reaproveitando o mesmo núcleo.
+
+### Ícone e recursos do Windows
+
+O ícone existe em dois lugares pelo mesmo motivo: o Windows mostra o ícone **embutido no `.exe`**
+(menu Iniciar, Explorer, fixar na barra), mas extrai o ícone do atalho para a pasta onde ele está.
+`src/icon.rs` pinta a arte em memória para a janela (barra de tarefas e Alt+Tab) sem arquivo
+binário; `assets/icon.ico` é a mesma arte em disco, gravada no executável por `build.rs` e usada
+pelo atalho do menu Iniciar (`install.ps1`).
 
 ## Fluxo de dados
 

@@ -9,8 +9,10 @@
 //! - [`training`] — catálogo de drills, plano semanal e checklists
 //! - [`ui`]      — interface (egui)
 //! - [`app`]     — estado da aplicação e orquestração da interface
+//! - [`icon`]    — ícone da janela desenhado em código (sem asset binário)
 
 pub mod app;
+pub mod icon;
 pub mod metrics;
 pub mod model;
 pub mod storage;

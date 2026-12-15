@@ -48,6 +48,31 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Release   # build release
 powershell -ExecutionPolicy Bypass -File build.ps1 -Test      # cargo test
 ```
 
+### Instalar no menu Iniciar (Windows)
+
+Depois de gerar o exe (ou de baixar o zip da release):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1                     # usa o build local
+powershell -ExecutionPolicy Bypass -File install.ps1 -Zip cs2-coach-windows-x64.zip
+powershell -ExecutionPolicy Bypass -File install.ps1 -Launch             # instala e abre
+```
+
+O script copia o executável para `%LOCALAPPDATA%\Programs\CS2 Coach`, gera o `icon.ico`
+(`tools/make-icon.ps1`, o mesmo desenho que o app pinta em `src/icon.rs`) e cria o atalho
+**CS2 Coach** no menu Iniciar — ele também aparece digitando "cs2" na busca do Windows.
+
+O ícone fica gravado **dentro do executável** (`build.rs`), porque é o que o menu Iniciar e o
+Explorer mostram; o `.ico` solto é só o que o atalho usa. Se você reinstalar e o Windows insistir
+em mostrar o ícone antigo, é cache do Explorer: saia e entre na conta ou reinicie o Explorer.
+
+O histórico **não** fica nessa pasta: continua em `%APPDATA%\cs2-coach`, então atualizar o app
+não mexe nos seus dados. Para desinstalar mantendo o histórico:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
+```
+
 ### Windows: se o link falhar
 
 - **Toolchain MSVC** (recomendado, é o que a CI usa): instale o
@@ -96,7 +121,11 @@ treinados + 30% estabilidade do ADR. Mede constância, não talento.
 ```
 cs2-coach/
   Cargo.toml
+  build.rs           grava o icon.ico dentro do .exe (Windows)
   build.ps1          atalho de build no Windows (PATH + pasta de build ASCII)
+  install.ps1        instala em %LOCALAPPDATA% e cria o atalho do menu Iniciar
+  assets/
+    icon.ico         ícone do app (gerado por tools/make-icon.ps1, versionado)
   src/
     main.rs          entrada do app desktop
     lib.rs           raiz do crate (permite testes de integração)
@@ -105,6 +134,7 @@ cs2-coach/
     storage.rs       load/save atômico, backup de save corrompido, migração de schema
     metrics.rs       médias, tendência, benchmarks, score de consistência, diagnóstico
     training.rs      catálogo de drills, aquecimento, rotina, bloco de 4 semanas, checklists
+    icon.rs          ícone da janela desenhado em código (mira dourada)
     ui/
       mod.rs         tema, cards, meters e gráficos desenhados com Painter
       dashboard.rs   aba Painel
@@ -112,6 +142,8 @@ cs2-coach/
       plan.rs        aba Treino
       progress.rs    aba Progresso
       profile.rs     aba Perfil
+  tools/
+    make-icon.ps1    gera icon.ico com o mesmo desenho de src/icon.rs
   docs/
     ARCHITECTURE.md
     TRAINING_METHOD.md
