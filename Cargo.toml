@@ -17,7 +17,10 @@ name = "cs2-coach"
 path = "src/main.rs"
 
 [dependencies]
-eframe = { version = "0.30", default-features = false, features = ["default_fonts", "glow"] }
+# Os recursos padrão do eframe trazem o back-end de janela que cada sistema usa
+# (x11/wayland no Linux), área de transferência e abertura de links externos.
+# Desligá-los quebra o build fora do Windows e o copiar/colar dos campos de texto.
+eframe = { version = "0.30", features = ["glow", "default_fonts"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", features = ["serde"] }
