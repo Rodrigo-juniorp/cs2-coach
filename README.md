@@ -39,6 +39,15 @@ cargo test
 cargo build --release   # gera target/release/cs2-coach.exe
 ```
 
+No Windows, se preferir um atalho que já ajusta PATH e pasta de build (útil quando o caminho do
+projeto tem espaço/acento, como `Documentos\Projeto Padrão\`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1            # build debug
+powershell -ExecutionPolicy Bypass -File build.ps1 -Release   # build release
+powershell -ExecutionPolicy Bypass -File build.ps1 -Test      # cargo test
+```
+
 ### Windows: se o link falhar
 
 - **Toolchain MSVC** (recomendado, é o que a CI usa): instale o
@@ -87,6 +96,7 @@ treinados + 30% estabilidade do ADR. Mede constância, não talento.
 ```
 cs2-coach/
   Cargo.toml
+  build.ps1          atalho de build no Windows (PATH + pasta de build ASCII)
   src/
     main.rs          entrada do app desktop
     lib.rs           raiz do crate (permite testes de integração)
