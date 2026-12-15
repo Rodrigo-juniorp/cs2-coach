@@ -88,7 +88,7 @@ pub fn show(ui: &mut Ui, store: &mut Store, today: NaiveDate) -> bool {
                 ui.label("Início do plano");
                 let mut text = store.profile.started_at.format("%d/%m/%Y").to_string();
                 if ui
-                    .add(egui::TextEdit::singleline(&mut text).desired_width(110.0))
+                    .add(egui::TextEdit::singleline(&mut text).desired_width(130.0))
                     .changed()
                 {
                     if let Ok(date) = NaiveDate::parse_from_str(text.trim(), "%d/%m/%Y") {

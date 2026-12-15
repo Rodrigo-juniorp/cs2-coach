@@ -9,7 +9,7 @@ use eframe::egui::{self, Ui};
 
 use crate::model::{Session, SessionKind, Stats, Store};
 use crate::storage;
-use crate::ui::{self as t, sessions::SessionFilter, ACCENT, GREEN, MUTED, RED, YELLOW};
+use crate::ui::{self, sessions::SessionFilter, ACCENT, GREEN, MUTED, RED, YELLOW};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
@@ -30,16 +30,6 @@ impl Tab {
             Tab::Plan => "Treino",
             Tab::Progress => "Progresso",
             Tab::Profile => "Perfil",
-        }
-    }
-
-    pub fn icon(self) -> &'static str {
-        match self {
-            Tab::Dashboard => "◎",
-            Tab::Sessions => "＋",
-            Tab::Plan => "◈",
-            Tab::Progress => "↗",
-            Tab::Profile => "☰",
         }
     }
 }
@@ -128,7 +118,7 @@ pub struct CoachApp {
 
 impl CoachApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        t::apply_theme(&cc.egui_ctx);
+        ui::apply_theme(&cc.egui_ctx);
         let loaded = storage::load();
         let today = Local::now().date_naive();
         Self {
@@ -185,14 +175,13 @@ impl CoachApp {
 
         for tab in Tab::ALL {
             let selected = self.tab == tab;
-            let text = egui::RichText::new(format!("{}   {}", tab.icon(), tab.label()))
+            let text = egui::RichText::new(tab.label())
                 .size(13.5)
-                .color(if selected { egui::Color32::BLACK } else { t::TEXT });
+                .color(if selected { egui::Color32::BLACK } else { ui::TEXT });
             let button = egui::Button::new(text)
-                .fill(if selected { ACCENT } else { t::CARD })
-                .stroke(egui::Stroke::new(
-                    1.0,
-                    if selected { ACCENT } else { t::BORDER },
+                .fill(if selected { ACCENT } else { ui::CARD })
+                .stroke(egui::Stroke::new(1.0_f32,
+                    if selected { ACCENT } else { ui::BORDER },
                 ));
             if ui
                 .add_sized([ui.available_width(), 34.0], button)
@@ -269,12 +258,18 @@ impl CoachApp {
 
 impl eframe::App for CoachApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // O egui reaplica o tema do sistema em alguns eventos (mudança de tema no
+        // Windows, troca de monitor). Reaplicamos o tema do app quando ele cai.
+        if ctx.style().visuals.panel_fill != ui::BG {
+            ui::apply_theme(ctx);
+        }
+
         let today = Local::now().date_naive();
 
         egui::SidePanel::left("nav")
             .frame(
                 egui::Frame::none()
-                    .fill(t::PANEL)
+                    .fill(ui::PANEL)
                     .inner_margin(egui::Margin::same(12.0)),
             )
             .exact_width(196.0)
@@ -284,7 +279,7 @@ impl eframe::App for CoachApp {
         egui::TopBottomPanel::top("status")
             .frame(
                 egui::Frame::none()
-                    .fill(t::PANEL)
+                    .fill(ui::PANEL)
                     .inner_margin(egui::Margin::symmetric(16.0, 8.0)),
             )
             .show(ctx, |ui| self.status_bar(ui));
@@ -292,11 +287,14 @@ impl eframe::App for CoachApp {
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::none()
-                    .fill(t::BG)
+                    .fill(ui::BG)
                     .inner_margin(egui::Margin::same(16.0)),
             )
             .show(ctx, |ui| {
+                // Cada aba tem seu próprio id de scroll: trocar de aba não deve
+                // herdar a posição de rolagem da anterior.
                 egui::ScrollArea::vertical()
+                    .id_salt(self.tab.label())
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         let changed = match self.tab {

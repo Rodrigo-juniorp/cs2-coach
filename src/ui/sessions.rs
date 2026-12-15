@@ -270,7 +270,7 @@ fn history_ui(
 fn session_row(ui: &mut Ui, session: &Session, remove: &mut Option<u64>) {
     egui::Frame::none()
         .fill(t::CARD_HI)
-        .stroke(egui::Stroke::new(1.0, t::BORDER))
+        .stroke(egui::Stroke::new(1.0_f32, t::BORDER))
         .inner_margin(egui::Margin::same(10.0))
         .rounding(egui::Rounding::same(8.0))
         .show(ui, |ui| {
@@ -301,11 +301,6 @@ fn session_row(ui: &mut Ui, session: &Session, remove: &mut Option<u64>) {
                     {
                         *remove = Some(session.id);
                     }
-                    ui.label(
-                        egui::RichText::new(format!("foco {}/5 · energia {}/5", session.focus, session.energy))
-                            .size(11.0)
-                            .color(MUTED),
-                    );
                 });
             });
 
@@ -339,6 +334,14 @@ fn session_row(ui: &mut Ui, session: &Session, remove: &mut Option<u64>) {
                         .color(if stats.hs_pct >= 45.0 { GREEN } else { t::TEXT }),
                 );
             }
+            ui.label(
+                egui::RichText::new(format!(
+                    "foco {}/5 · energia {}/5",
+                    session.focus, session.energy
+                ))
+                .size(11.0)
+                .color(MUTED),
+            );
             if !session.notes.trim().is_empty() {
                 ui.label(
                     egui::RichText::new(session.notes.trim())

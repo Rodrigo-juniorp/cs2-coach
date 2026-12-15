@@ -62,7 +62,11 @@ pub fn load_from(path: &Path) -> LoadResult {
         }
     };
 
-    match serde_json::from_str::<Store>(&text) {
+    // Editores como o Bloco de Notas salvam UTF-8 com BOM, e o serde_json não
+    // aceita o BOM. Remover aqui evita "save inválido" em arquivo editado à mão.
+    let text = text.trim_start_matches('\u{feff}');
+
+    match serde_json::from_str::<Store>(text) {
         Ok(mut store) => {
             migrate(&mut store);
             LoadResult {
@@ -193,5 +197,19 @@ mod tests {
         let path = dir.join("sub").join("data.json");
         save_to(&path, &Store::default()).unwrap();
         assert!(path.exists());
+    }
+
+    #[test]
+    fn aceita_arquivo_com_bom_utf8() {
+        // Bloco de Notas e PowerShell (5.1) gravam UTF-8 com BOM.
+        let dir = temp_dir("bom");
+        let path = dir.join("data.json");
+        let mut bytes = vec![0xEF, 0xBB, 0xBF];
+        bytes.extend_from_slice(br#"{ "schema_version": 1, "profile": { "nickname": "bom" } }"#);
+        fs::write(&path, bytes).unwrap();
+
+        let loaded = load_from(&path);
+        assert!(loaded.warning.is_none(), "BOM não deveria invalidar o save");
+        assert_eq!(loaded.store.profile.nickname, "bom");
     }
 }

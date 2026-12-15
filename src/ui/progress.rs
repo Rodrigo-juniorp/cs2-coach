@@ -50,7 +50,7 @@ pub fn show(ui: &mut Ui, store: &Store, today: NaiveDate) {
         section_title(
             ui,
             "Onde você está",
-            "faixas de referência próprias do app: iniciante → intermediário → avançado → pro",
+            "faixas de referência próprias do app: iniciante · intermediário · avançado · pro",
         );
         let avg = metrics::averages(matches.iter().copied());
         let week_minutes = metrics::minutes_between(store, metrics::monday_of(today), today) as f32;
@@ -241,9 +241,9 @@ fn delta_card(ui: &mut Ui, label: &str, current: f32, previous: f32, invert: boo
                 .strong(),
         );
         if has_both {
-            let arrow = if delta >= 0.0 { "↑" } else { "↓" };
+            let arrow = if delta >= 0.0 { "+" } else { "-" };
             ui.label(
-                egui::RichText::new(format!("{arrow} {:.2} vs. bloco anterior", delta.abs()))
+                egui::RichText::new(format!("{arrow}{:.2} vs. bloco anterior", delta.abs()))
                     .size(11.0)
                     .color(color),
             );
@@ -274,15 +274,15 @@ fn trend_card(ui: &mut Ui, label: &str, store: &Store, metric: Metric, color: eg
         let slope = metrics::slope(&points);
         match slope {
             Some(s) if s > 0.02 => ui.label(
-                egui::RichText::new(format!("↑ {s:.2}/dia — subindo")).size(11.0).color(GREEN),
+                egui::RichText::new(format!("+{s:.2} por dia — subindo")).size(11.0).color(GREEN),
             ),
             Some(s) if s < -0.02 => ui.label(
-                egui::RichText::new(format!("↓ {:.2}/dia — caindo", s.abs()))
+                egui::RichText::new(format!("-{:.2} por dia — caindo", s.abs()))
                     .size(11.0)
                     .color(RED),
             ),
             Some(_) => ui.label(
-                egui::RichText::new("→ estável").size(11.0).color(YELLOW),
+                egui::RichText::new("estável — sem tendência clara").size(11.0).color(YELLOW),
             ),
             None => ui.label(
                 egui::RichText::new("faltam dados para tendência")

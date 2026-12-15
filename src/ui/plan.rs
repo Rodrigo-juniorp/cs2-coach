@@ -65,36 +65,38 @@ pub fn show(ui: &mut Ui, store: &mut Store, today: NaiveDate) -> bool {
 
     card(ui, |ui| {
         section_title(ui, "Bloco de 4 semanas", "não pule etapa: cada semana tem um alvo");
-        ui.columns(4, |cols| {
-            for (i, week) in training::BLOCK.iter().enumerate() {
-                let current = i == week_index;
-                let ui = &mut cols[i];
-                egui::Frame::none()
-                    .fill(if current { t::CARD_HI } else { t::CARD })
-                    .stroke(egui::Stroke::new(
-                        if current { 1.5 } else { 1.0 },
-                        if current { ACCENT } else { t::BORDER },
-                    ))
-                    .inner_margin(egui::Margin::same(10.0))
-                    .rounding(egui::Rounding::same(8.0))
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
+        for (i, week) in training::BLOCK.iter().enumerate() {
+            let current = i == week_index;
+            egui::Frame::none()
+                .fill(if current { t::CARD_HI } else { t::CARD })
+                .stroke(egui::Stroke::new(
+                    if current { 1.5_f32 } else { 1.0_f32 },
+                    if current { ACCENT } else { t::BORDER },
+                ))
+                .inner_margin(egui::Margin::same(10.0))
+                .rounding(egui::Rounding::same(8.0))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(
                             egui::RichText::new(format!("SEMANA {}", week.week))
-                                .size(10.0)
+                                .size(10.5)
                                 .color(if current { ACCENT } else { MUTED }),
                         );
-                        ui.label(egui::RichText::new(week.title).size(13.0).strong());
-                        ui.label(egui::RichText::new(week.detail).size(11.0).color(MUTED));
-                        ui.add_space(4.0);
-                        ui.label(
-                            egui::RichText::new(format!("alvo: {}", week.metric))
-                                .size(10.5)
-                                .color(GREEN),
-                        );
+                        ui.label(egui::RichText::new(week.title).size(13.5).strong());
+                        if current {
+                            chip(ui, "semana atual", ACCENT);
+                        }
                     });
-            }
-        });
+                    ui.label(egui::RichText::new(week.detail).size(11.5).color(MUTED));
+                    ui.label(
+                        egui::RichText::new(format!("alvo: {}", week.metric))
+                            .size(11.0)
+                            .color(GREEN),
+                    );
+                });
+            ui.add_space(6.0);
+        }
     });
 
     ui.add_space(12.0);

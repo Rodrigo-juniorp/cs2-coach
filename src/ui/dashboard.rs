@@ -105,7 +105,7 @@ pub fn show(ui: &mut Ui, store: &Store, today: NaiveDate, tab: &mut Tab) {
                 let color = t::tone_color(insight.tone);
                 egui::Frame::none()
                     .fill(egui::Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 16))
-                    .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 90)))
+                    .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 90)))
                     .inner_margin(egui::Margin::same(10.0))
                     .rounding(egui::Rounding::same(8.0))
                     .show(ui, |ui| {
@@ -204,10 +204,10 @@ pub fn show(ui: &mut Ui, store: &Store, today: NaiveDate, tab: &mut Tab) {
             );
             match trend {
                 Some(slope) if slope > 0.05 => {
-                    ui.label(egui::RichText::new(format!("↑ {:.2}% por dia — em evolução", slope)).size(11.0).color(GREEN));
+                    ui.label(egui::RichText::new(format!("+{:.2}% por dia — em evolução", slope)).size(11.0).color(GREEN));
                 }
                 Some(slope) if slope < -0.05 => {
-                    ui.label(egui::RichText::new(format!("↓ {:.2}% por dia — voltar ao prefire", slope.abs())).size(11.0).color(RED));
+                    ui.label(egui::RichText::new(format!("-{:.2}% por dia — voltar ao prefire", slope.abs())).size(11.0).color(RED));
                 }
                 Some(_) => {
                     ui.label(egui::RichText::new("estável — hora de subir o alvo").size(11.0).color(YELLOW));
@@ -246,7 +246,7 @@ pub fn show(ui: &mut Ui, store: &Store, today: NaiveDate, tab: &mut Tab) {
                 .size(12.0)
                 .color(BLUE),
         );
-        if ui.link("abrir o plano completo →").clicked() {
+        if ui.link("abrir o plano completo").clicked() {
             *tab = Tab::Plan;
         }
     });

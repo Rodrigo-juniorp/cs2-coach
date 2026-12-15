@@ -1,5 +1,7 @@
 # CS2 Coach
 
+[![CI](https://github.com/Rodrigo-juniorp/cs2-coach/actions/workflows/ci.yml/badge.svg)](https://github.com/Rodrigo-juniorp/cs2-coach/actions/workflows/ci.yml)
+
 Aplicativo desktop em **Rust** para monitorar o treino e o desempenho no **Counter-Strike 2**,
 pensado para quem quer treinar com método em vez de jogar partida atrás de partida sem medir nada.
 

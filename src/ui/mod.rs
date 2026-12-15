@@ -50,7 +50,14 @@ pub fn level_color(level: Level) -> Color32 {
 }
 
 /// Aplica o tema escuro do app no contexto do egui.
+///
+/// O egui 0.30 aplica o tema do sistema por cima do estilo, então forçamos a
+/// preferência para escuro antes de montar o `Style`. A chamada é idempotente e
+/// barata (usada como garantia em [`crate::app::CoachApp::update`]).
 pub fn apply_theme(ctx: &egui::Context) {
+    ctx.set_theme(egui::ThemePreference::Dark);
+
+    let mut style = (*ctx.style()).clone();
     let mut visuals = egui::Visuals::dark();
     visuals.panel_fill = BG;
     visuals.window_fill = CARD;
@@ -58,27 +65,27 @@ pub fn apply_theme(ctx: &egui::Context) {
     visuals.faint_bg_color = CARD_HI;
     visuals.override_text_color = Some(TEXT);
     visuals.widgets.noninteractive.bg_fill = CARD;
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, BORDER);
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER);
     visuals.widgets.inactive.bg_fill = CARD_HI;
     visuals.widgets.inactive.weak_bg_fill = CARD_HI;
     visuals.widgets.hovered.bg_fill = Color32::from_rgb(38, 46, 58);
     visuals.widgets.active.bg_fill = ACCENT;
     visuals.selection.bg_fill = Color32::from_rgb(60, 48, 24);
-    visuals.selection.stroke = Stroke::new(1.0, ACCENT);
+    visuals.selection.stroke = Stroke::new(1.0_f32, ACCENT);
     visuals.window_rounding = Rounding::same(12.0);
-    ctx.set_visuals(visuals);
+    style.visuals = visuals;
 
-    ctx.style_mut(|style| {
-        style.spacing.item_spacing = Vec2::new(10.0, 10.0);
-        style.spacing.button_padding = Vec2::new(10.0, 6.0);
-        style.spacing.interact_size.y = 24.0;
-        use egui::TextStyle::*;
-        style.text_styles.insert(Heading, FontId::proportional(22.0));
-        style.text_styles.insert(Body, FontId::proportional(14.0));
-        style.text_styles.insert(Button, FontId::proportional(14.0));
-        style.text_styles.insert(Small, FontId::proportional(12.0));
-        style.text_styles.insert(Monospace, FontId::monospace(13.0));
-    });
+    style.spacing.item_spacing = Vec2::new(10.0, 10.0);
+    style.spacing.button_padding = Vec2::new(10.0, 6.0);
+    style.spacing.interact_size.y = 24.0;
+    use egui::TextStyle::*;
+    style.text_styles.insert(Heading, FontId::proportional(22.0));
+    style.text_styles.insert(Body, FontId::proportional(14.0));
+    style.text_styles.insert(Button, FontId::proportional(14.0));
+    style.text_styles.insert(Small, FontId::proportional(12.0));
+    style.text_styles.insert(Monospace, FontId::monospace(13.0));
+
+    ctx.set_style(style);
 }
 
 // ---------------------------------------------------------------------------
@@ -89,7 +96,7 @@ pub fn apply_theme(ctx: &egui::Context) {
 pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     egui::Frame::none()
         .fill(CARD)
-        .stroke(Stroke::new(1.0, BORDER))
+        .stroke(Stroke::new(1.0_f32, BORDER))
         .inner_margin(egui::Margin::same(14.0))
         .rounding(Rounding::same(10.0))
         .show(ui, |ui| {
@@ -128,7 +135,7 @@ pub fn chip(ui: &mut Ui, text: &str, color: Color32) {
             color.b(),
             28,
         ))
-        .stroke(Stroke::new(1.0, color))
+        .stroke(Stroke::new(1.0_f32, color))
         .inner_margin(egui::Margin::symmetric(7.0, 3.0))
         .rounding(Rounding::same(20.0))
         .show(ui, |ui| {
@@ -170,7 +177,7 @@ pub fn line_chart(ui: &mut Ui, values: &[f32], color: Color32, goal: Option<f32>
         let y = rect.top() + rect.height() * i as f32 / 4.0;
         painter.line_segment(
             [egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)],
-            Stroke::new(1.0, Color32::from_rgb(28, 34, 43)),
+            Stroke::new(1.0_f32, Color32::from_rgb(28, 34, 43)),
         );
     }
 
@@ -202,7 +209,7 @@ pub fn line_chart(ui: &mut Ui, values: &[f32], color: Color32, goal: Option<f32>
         let gy = rect.bottom() - rect.height() * ((goal - lo) / (hi - lo)).clamp(0.0, 1.0);
         painter.line_segment(
             [egui::pos2(rect.left(), gy), egui::pos2(rect.right(), gy)],
-            Stroke::new(1.0, Color32::from_rgba_unmultiplied(ACCENT.r(), ACCENT.g(), ACCENT.b(), 140)),
+            Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(ACCENT.r(), ACCENT.g(), ACCENT.b(), 140)),
         );
         painter.text(
             egui::pos2(rect.right() - 4.0, gy - 12.0),
@@ -216,7 +223,7 @@ pub fn line_chart(ui: &mut Ui, values: &[f32], color: Color32, goal: Option<f32>
     for i in 1..values.len() {
         painter.line_segment(
             [to_point(i - 1, values[i - 1]), to_point(i, values[i])],
-            Stroke::new(2.0, color),
+            Stroke::new(2.0_f32, color),
         );
     }
     if let Some(last) = values.last() {
@@ -238,7 +245,12 @@ pub fn line_chart(ui: &mut Ui, values: &[f32], color: Color32, goal: Option<f32>
 pub fn bar_chart(ui: &mut Ui, bars: &[(String, f32)], color: Color32, goal: Option<f32>, height: f32) {
     let width = ui.available_width();
     let (_, painter) = ui.allocate_painter(Vec2::new(width, height), Sense::hover());
-    let rect = painter.clip_rect().shrink2(Vec2::new(2.0, 6.0));
+    let area = painter.clip_rect();
+    // Reserva 16 px embaixo para o rótulo do eixo não ser cortado.
+    let rect = Rect::from_min_max(
+        egui::pos2(area.left() + 2.0, area.top() + 6.0),
+        egui::pos2(area.right() - 2.0, area.bottom() - 16.0),
+    );
     painter.rect_filled(rect, Rounding::same(6.0), Color32::from_rgb(16, 20, 26));
 
     if bars.is_empty() {
@@ -263,7 +275,7 @@ pub fn bar_chart(ui: &mut Ui, bars: &[(String, f32)], color: Color32, goal: Opti
         );
         painter.rect_filled(bar, Rounding::same(3.0), color);
         painter.text(
-            egui::pos2(x + bar_w / 2.0, rect.bottom() - h - 10.0),
+            egui::pos2(x + bar_w / 2.0, (rect.bottom() - h - 10.0).max(rect.top() + 7.0)),
             Align2::CENTER_CENTER,
             format!("{value:.0}"),
             FontId::proportional(10.0),
@@ -271,7 +283,7 @@ pub fn bar_chart(ui: &mut Ui, bars: &[(String, f32)], color: Color32, goal: Opti
         );
         if i % 2 == 0 || bars.len() <= 8 {
             painter.text(
-                egui::pos2(x + bar_w / 2.0, rect.bottom() + 2.0),
+                egui::pos2(x + bar_w / 2.0, rect.bottom() + 3.0),
                 Align2::CENTER_TOP,
                 label,
                 FontId::proportional(9.5),
@@ -284,7 +296,7 @@ pub fn bar_chart(ui: &mut Ui, bars: &[(String, f32)], color: Color32, goal: Opti
         let gy = rect.bottom() - rect.height() * (goal / max).clamp(0.0, 1.0);
         painter.line_segment(
             [egui::pos2(rect.left(), gy), egui::pos2(rect.right(), gy)],
-            Stroke::new(1.0, ACCENT),
+            Stroke::new(1.0_f32, ACCENT),
         );
     }
 }
