@@ -330,6 +330,17 @@ impl eframe::App for CoachApp {
             ctx.request_repaint_after(Duration::from_secs(1));
         }
     }
+
+    /// Última chance de gravar: fechar a janela logo após uma alteração não pode
+    /// perder o dado por causa do debounce de 700 ms.
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if self.dirty {
+            match storage::save(&self.store) {
+                Ok(()) => self.dirty = false,
+                Err(err) => eprintln!("falha ao salvar ao sair: {err}"),
+            }
+        }
+    }
 }
 
 #[cfg(test)]
