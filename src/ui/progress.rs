@@ -236,14 +236,19 @@ fn delta_card(ui: &mut Ui, label: &str, current: f32, previous: f32, invert: boo
     card(ui, |ui| {
         ui.label(egui::RichText::new(label).size(10.5).color(MUTED));
         ui.label(
-            egui::RichText::new(if current > 0.0 { format!("{current:.2}") } else { "—".into() })
-                .size(22.0)
-                .strong(),
+            egui::RichText::new(if current > 0.0 {
+                metrics::format_num(current, 2)
+            } else {
+                "—".into()
+            })
+            .size(22.0)
+            .strong(),
         );
         if has_both {
             let arrow = if delta >= 0.0 { "+" } else { "-" };
+            let delta = metrics::format_num(delta.abs(), 2);
             ui.label(
-                egui::RichText::new(format!("{arrow}{:.2} vs. bloco anterior", delta.abs()))
+                egui::RichText::new(format!("{arrow}{delta} vs. bloco anterior"))
                     .size(11.0)
                     .color(color),
             );
@@ -273,14 +278,22 @@ fn trend_card(ui: &mut Ui, label: &str, store: &Store, metric: Metric, color: eg
 
         let slope = metrics::slope(&points);
         match slope {
-            Some(s) if s > 0.02 => ui.label(
-                egui::RichText::new(format!("+{s:.2} por dia — subindo")).size(11.0).color(GREEN),
-            ),
-            Some(s) if s < -0.02 => ui.label(
-                egui::RichText::new(format!("-{:.2} por dia — caindo", s.abs()))
-                    .size(11.0)
-                    .color(RED),
-            ),
+            Some(s) if s > 0.02 => {
+                let value = metrics::format_num(s, 2);
+                ui.label(
+                    egui::RichText::new(format!("+{value} por dia — subindo"))
+                        .size(11.0)
+                        .color(GREEN),
+                )
+            }
+            Some(s) if s < -0.02 => {
+                let value = metrics::format_num(s.abs(), 2);
+                ui.label(
+                    egui::RichText::new(format!("-{value} por dia — caindo"))
+                        .size(11.0)
+                        .color(RED),
+                )
+            }
             Some(_) => ui.label(
                 egui::RichText::new("estável — sem tendência clara").size(11.0).color(YELLOW),
             ),

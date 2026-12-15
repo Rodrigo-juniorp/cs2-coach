@@ -238,13 +238,14 @@ impl Metric {
         }
     }
 
-    /// Formata o valor para exibição.
+    /// Formata o valor para exibição, com vírgula decimal (padrão brasileiro).
     pub fn format(self, value: f32) -> String {
-        match self {
-            Metric::Kd => format!("{value:.2}{}", self.unit()),
-            Metric::WeeklyMinutes => format!("{:.0}{}", value, self.unit()),
-            _ => format!("{value:.1}{}", self.unit()),
-        }
+        let decimals = match self {
+            Metric::Kd => 2,
+            Metric::WeeklyMinutes => 0,
+            _ => 1,
+        };
+        format!("{}{}", format_num(value, decimals), self.unit())
     }
 
     /// Meta seguinte acima do valor atual (para transformar diagnóstico em ação).
@@ -255,6 +256,11 @@ impl Metric {
             .find(|t| value < *t)
             .unwrap_or(self.thresholds()[2])
     }
+}
+
+/// Formata um número no padrão brasileiro: vírgula como separador decimal.
+pub fn format_num(value: f32, decimals: usize) -> String {
+    format!("{value:.decimals$}").replace('.', ",")
 }
 
 /// Faixa de desempenho.
@@ -282,6 +288,16 @@ impl Level {
             Level::Intermediario => "Intermediário",
             Level::Avancado => "Avançado",
             Level::Pro => "Nível pro",
+        }
+    }
+
+    /// Faixa seguinte. `None` quando já está no topo.
+    pub fn next(self) -> Option<Level> {
+        match self {
+            Level::Iniciante => Some(Level::Intermediario),
+            Level::Intermediario => Some(Level::Avancado),
+            Level::Avancado => Some(Level::Pro),
+            Level::Pro => None,
         }
     }
 }
@@ -451,7 +467,7 @@ pub fn diagnose(store: &Store, today: NaiveDate) -> Vec<Insight> {
         if recent.hs > 0.0 && recent.hs < 45.0 {
             out.push(Insight {
                 tone: Tone::Warn,
-                title: format!("Headshot em {:.1}%", recent.hs),
+                title: format!("Headshot em {}%", format_num(recent.hs, 1)),
                 detail: "Abaixo de 45% indica mira em massa do corpo. Trabalhe altura de mira \
                          em mapa de prefire (Yprac) por 10 minutos antes de jogar partida."
                     .into(),
@@ -459,7 +475,7 @@ pub fn diagnose(store: &Store, today: NaiveDate) -> Vec<Insight> {
         } else if recent.hs >= 55.0 {
             out.push(Insight {
                 tone: Tone::Good,
-                title: format!("Headshot em {:.1}%", recent.hs),
+                title: format!("Headshot em {}%", format_num(recent.hs, 1)),
                 detail: "Precisão de cabeça em faixa alta. Cuide para não perder consistência \
                          em tiroteio longo: treine spray curto e transferência entre alvos."
                     .into(),
@@ -469,7 +485,7 @@ pub fn diagnose(store: &Store, today: NaiveDate) -> Vec<Insight> {
         if recent.adr > 0.0 && recent.adr < 70.0 {
             out.push(Insight {
                 tone: Tone::Warn,
-                title: format!("ADR em {:.1}", recent.adr),
+                title: format!("ADR em {}", format_num(recent.adr, 1)),
                 detail: "Impacto baixo por round. Costuma vir de posicionamento passivo: revise \
                          demos e conte quantos rounds você terminou sem dar dano."
                     .into(),
@@ -477,7 +493,7 @@ pub fn diagnose(store: &Store, today: NaiveDate) -> Vec<Insight> {
         } else if recent.adr >= 90.0 {
             out.push(Insight {
                 tone: Tone::Good,
-                title: format!("ADR em {:.1}", recent.adr),
+                title: format!("ADR em {}", format_num(recent.adr, 1)),
                 detail: "Impacto alto. Mantenha o padrão sem inflar o risco: nem toda abertura \
                          precisa ser sua."
                     .into(),
@@ -487,7 +503,7 @@ pub fn diagnose(store: &Store, today: NaiveDate) -> Vec<Insight> {
         if recent.kd > 0.0 && recent.kd < 1.0 {
             out.push(Insight {
                 tone: Tone::Warn,
-                title: format!("K/D em {:.2}", recent.kd),
+                title: format!("K/D em {}", format_num(recent.kd, 2)),
                 detail: "Você está morrendo mais do que matando. Antes de treinar mira, revise \
                          a última demo e anote os três padrões de morte que se repetem."
                     .into(),
@@ -497,7 +513,7 @@ pub fn diagnose(store: &Store, today: NaiveDate) -> Vec<Insight> {
         if recent.winrate > 0.0 && recent.winrate < 45.0 {
             out.push(Insight {
                 tone: Tone::Warn,
-                title: format!("Aproveitamento em {:.1}%", recent.winrate),
+                title: format!("Aproveitamento em {}%", format_num(recent.winrate, 1)),
                 detail: "Ganhar pouco com números individuais ok costuma ser problema de \
                          economia e chamada. Assista rounds de eco e force do seu time."
                     .into(),
@@ -633,6 +649,27 @@ mod tests {
         assert_eq!(level_for(Metric::HsPct, 60.0), Level::Pro);
         assert!((level_progress(Metric::HsPct, 40.0) - 0.5).abs() < 0.01);
         assert_eq!(level_progress(Metric::HsPct, 60.0), 1.0);
+    }
+
+    #[test]
+    fn numeros_usam_virgula_decimal() {
+        assert_eq!(format_num(1.644, 2), "1,64");
+        assert_eq!(format_num(43.0, 1), "43,0");
+        assert_eq!(format_num(480.0, 0), "480");
+        assert_eq!(Metric::Kd.format(1.2), "1,20");
+        assert_eq!(Metric::HsPct.format(43.44), "43,4");
+        assert_eq!(Metric::WeeklyMinutes.format(480.0), "480 min");
+    }
+
+    #[test]
+    fn faixa_seguinte_termina_no_topo() {
+        assert_eq!(Level::Iniciante.next(), Some(Level::Intermediario));
+        assert_eq!(Level::Intermediario.next(), Some(Level::Avancado));
+        assert_eq!(Level::Avancado.next(), Some(Level::Pro));
+        assert_eq!(Level::Pro.next(), None);
+        // A legenda do painel usa next_target; no nível pro não deve sobrar alvo.
+        assert_eq!(Metric::HsPct.next_target(60.0), 55.0);
+        assert_eq!(Metric::HsPct.next_target(40.0), 45.0);
     }
 
     #[test]

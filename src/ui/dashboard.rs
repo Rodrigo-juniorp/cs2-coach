@@ -149,7 +149,22 @@ pub fn show(ui: &mut Ui, store: &Store, today: NaiveDate, tab: &mut Tab) {
                             );
                         });
                     });
-                    meter(ui, metrics::level_progress(metric, value), t::level_color(level), "");
+                    // A barra mostra o quanto falta DENTRO da faixa atual; sem a
+                    // legenda ela parece "valor de 0 a 100" e engana.
+                    let caption = match level.next() {
+                        Some(next) => format!(
+                            "faltam {} para {}",
+                            metric.format((metric.next_target(value) - value).max(0.0)),
+                            next.label()
+                        ),
+                        None => "no topo das faixas do app".to_string(),
+                    };
+                    meter(
+                        ui,
+                        metrics::level_progress(metric, value),
+                        t::level_color(level),
+                        &caption,
+                    );
                     ui.add_space(4.0);
                 }
             }
@@ -204,10 +219,12 @@ pub fn show(ui: &mut Ui, store: &Store, today: NaiveDate, tab: &mut Tab) {
             );
             match trend {
                 Some(slope) if slope > 0.05 => {
-                    ui.label(egui::RichText::new(format!("+{:.2}% por dia — em evolução", slope)).size(11.0).color(GREEN));
+                    let slope = metrics::format_num(slope, 2);
+                    ui.label(egui::RichText::new(format!("+{slope}% por dia — em evolução")).size(11.0).color(GREEN));
                 }
                 Some(slope) if slope < -0.05 => {
-                    ui.label(egui::RichText::new(format!("-{:.2}% por dia — voltar ao prefire", slope.abs())).size(11.0).color(RED));
+                    let slope = metrics::format_num(slope.abs(), 2);
+                    ui.label(egui::RichText::new(format!("-{slope}% por dia — voltar ao prefire")).size(11.0).color(RED));
                 }
                 Some(_) => {
                     ui.label(egui::RichText::new("estável — hora de subir o alvo").size(11.0).color(YELLOW));

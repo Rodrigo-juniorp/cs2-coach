@@ -235,7 +235,11 @@ pub fn line_chart(ui: &mut Ui, values: &[f32], color: Color32, goal: Option<f32>
     painter.text(
         egui::pos2(rect.left() + 6.0, rect.top() + 4.0),
         Align2::LEFT_TOP,
-        format!("máx {max:.1}  mín {min:.1}"),
+        format!(
+            "máx {}  mín {}",
+            crate::metrics::format_num(max, 1),
+            crate::metrics::format_num(min, 1)
+        ),
         FontId::proportional(10.0),
         MUTED,
     );

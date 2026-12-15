@@ -3,6 +3,7 @@
 use chrono::NaiveDate;
 use eframe::egui::{self, Ui};
 
+use crate::metrics;
 use crate::model::{Role, Store};
 use crate::storage;
 use crate::ui::{card, section_title, ACCENT, GREEN, MUTED, RED};
@@ -124,10 +125,10 @@ pub fn show(ui: &mut Ui, store: &mut Store, today: NaiveDate) -> bool {
                 .color(MUTED),
         );
         let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        let size_kb = metrics::format_num(size as f32 / 1024.0, 1);
         ui.label(
             egui::RichText::new(format!(
-                "Tamanho: {:.1} KB · {} sessões · formato v{}",
-                size as f32 / 1024.0,
+                "Tamanho: {size_kb} KB · {} sessões · formato v{}",
                 store.sessions.len(),
                 store.schema_version
             ))

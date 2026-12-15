@@ -4,6 +4,7 @@ use chrono::NaiveDate;
 use eframe::egui::{self, Ui};
 
 use crate::app::SessionForm;
+use crate::metrics;
 use crate::model::{Session, SessionKind, Store};
 use crate::ui::{self as t, card, chip, section_title, MUTED, RED, GREEN, ACCENT};
 
@@ -307,16 +308,16 @@ fn session_row(ui: &mut Ui, session: &Session, remove: &mut Option<u64>) {
             let stats = &session.stats;
             let mut parts: Vec<String> = Vec::new();
             if let Some(kd) = stats.kd() {
-                parts.push(format!("K/D {kd:.2}"));
+                parts.push(format!("K/D {}", metrics::format_num(kd, 2)));
             }
             if let Some(wr) = stats.winrate() {
                 parts.push(format!("{:.0}% rounds", wr));
             }
             if stats.adr > 0.0 {
-                parts.push(format!("ADR {:.0}", stats.adr));
+                parts.push(format!("ADR {}", metrics::format_num(stats.adr, 1)));
             }
             if stats.hs_pct > 0.0 {
-                parts.push(format!("HS {:.0}%", stats.hs_pct));
+                parts.push(format!("HS {}%", metrics::format_num(stats.hs_pct, 1)));
             }
             if stats.accuracy > 0.0 {
                 parts.push(format!("precisão {:.0}%", stats.accuracy));
