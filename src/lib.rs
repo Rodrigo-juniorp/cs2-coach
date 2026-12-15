@@ -1,0 +1,18 @@
+//! Núcleo do CS2 Coach.
+//!
+//! O crate é dividido em camadas independentes para que a lógica de treino
+//! (modelo, métricas, catálogo de drills) possa ser testada sem abrir a janela:
+//!
+//! - [`model`]   — estruturas de dados e regras de domínio
+//! - [`storage`] — persistência local em JSON com escrita atômica
+//! - [`metrics`] — agregações, tendências, benchmarks e diagnóstico
+//! - [`training`] — catálogo de drills, plano semanal e checklists
+//! - [`ui`]      — interface (egui)
+//! - [`app`]     — estado da aplicação e orquestração da interface
+
+pub mod app;
+pub mod metrics;
+pub mod model;
+pub mod storage;
+pub mod training;
+pub mod ui;

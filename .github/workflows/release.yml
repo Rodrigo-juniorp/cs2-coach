@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: build windows exe
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Testes antes de publicar
+        run: cargo test --all-targets
+
+      - name: Empacotar
+        run: Compress-Archive -Path target/release/cs2-coach.exe -DestinationPath cs2-coach-windows-x64.zip
+
+      - name: Publicar artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs2-coach-windows-x64
+          path: cs2-coach-windows-x64.zip
+
+      - name: Criar release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: cs2-coach-windows-x64.zip
+          generate_release_notes: true

@@ -1,0 +1,5 @@
+/target
+**/*.rs.bk
+*.pdb
+cs2-coach.exe
+.DS_Store
