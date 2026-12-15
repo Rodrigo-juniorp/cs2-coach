@@ -17,13 +17,21 @@ name = "cs2-coach"
 path = "src/main.rs"
 
 [dependencies]
-# Os recursos padrão do eframe trazem o back-end de janela que cada sistema usa
+# Os recursos padrǜo do eframe trazem o back-end de janela que cada sistema usa
 # (x11/wayland no Linux), área de transferência e abertura de links externos.
 # Desligá-los quebra o build fora do Windows e o copiar/colar dos campos de texto.
 eframe = { version = "0.30", features = ["glow", "default_fonts"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", features = ["serde"] }
+# Leitura de demos .dem do CS2 (mapa, jogadores, rodadas, placar).
+source2-demo = { version = "0.6", features = ["cs2"] }
+# Integração com a Steam: client, auth (QR/code OpenID) e Game Coordinator CS2.
+steamwire = { version = "0.3", features = ["community", "cs2", "native-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+# QR code do login Steam desenhado na tela de Perfil.
+qrcode = { version = "0.14", features = ["image"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [profile.release]
 opt-level = "z"

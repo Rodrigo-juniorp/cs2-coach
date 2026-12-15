@@ -2,18 +2,22 @@
 //!
 //! Toda gravação é adiada em ~700 ms para não escrever no disco a cada tecla.
 
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 use chrono::{Local, NaiveDate};
 use eframe::egui::{self, Ui};
 
-use crate::model::{Session, SessionKind, Stats, Store};
+use crate::model::{MatchRecord, Session, SessionKind, Stats, Store};
+use crate::steam_auth::{self, AuthMsg, AuthState};
 use crate::storage;
+use crate::ui::matches::{self, Action, ImportState};
 use crate::ui::{self, sessions::SessionFilter, ACCENT, GREEN, MUTED, RED, YELLOW};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Dashboard,
+    Matches,
     Sessions,
     Plan,
     Progress,
@@ -21,15 +25,44 @@ pub enum Tab {
 }
 
 impl Tab {
-    pub const ALL: [Tab; 5] = [Tab::Dashboard, Tab::Sessions, Tab::Plan, Tab::Progress, Tab::Profile];
+    pub const ALL: [Tab; 6] = [
+        Tab::Dashboard,
+        Tab::Matches,
+        Tab::Sessions,
+        Tab::Plan,
+        Tab::Progress,
+        Tab::Profile,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Tab::Dashboard => "Painel",
+            Tab::Matches => "Partidas",
             Tab::Sessions => "Sessões",
             Tab::Plan => "Treino",
             Tab::Progress => "Progresso",
             Tab::Profile => "Perfil",
+        }
+    }
+}
+
+/// Mensagens vindas da thread que lê as demos.
+enum ImportMsg {
+    Log(String),
+    Parsed(Box<MatchRecord>),
+    Done,
+}
+
+/// Abre o Epaminondas (instalação padrão) se ele existir nesta máquina.
+/// O resumo da partida já foi copiado para a área de transferência.
+fn abrir_epaminondas() {
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        let exe = std::path::Path::new(&local)
+            .join("Programs")
+            .join("Epaminondas")
+            .join("Epaminondas.exe");
+        if exe.is_file() {
+            let _ = std::process::Command::new(exe).spawn();
         }
     }
 }
@@ -109,6 +142,11 @@ pub struct CoachApp {
     pub tab: Tab,
     pub form: SessionForm,
     pub filter: SessionFilter,
+    pub import: ImportState,
+    pub selected_match: Option<String>,
+    import_rx: Option<Receiver<ImportMsg>>,
+    auth_state: AuthState,
+    auth_rx: Receiver<AuthMsg>,
     dirty: bool,
     last_change: Option<Instant>,
     last_save: Option<Instant>,
@@ -121,16 +159,142 @@ impl CoachApp {
         ui::apply_theme(&cc.egui_ctx);
         let loaded = storage::load();
         let today = Local::now().date_naive();
+        let mut import = ImportState::default();
+        matches::sincronizar_pastas(&loaded.store, &mut import);
+        let (auth_tx, auth_rx) = channel();
+        let auth_state = steam_auth::start_login(auth_tx);
         Self {
             store: loaded.store,
             tab: Tab::Dashboard,
             form: SessionForm::new(today),
             filter: SessionFilter::default(),
+            import,
+            selected_match: None,
+            import_rx: None,
+            auth_state,
+            auth_rx,
             dirty: false,
             last_change: None,
             last_save: None,
             save_error: None,
             warning: loaded.warning,
+        }
+    }
+
+    /// Lê as demos das pastas configuradas em uma thread separada (parse ~1s/demo).
+    fn start_import(&mut self) {
+        if self.import.running || self.import.folders.is_empty() {
+            return;
+        }
+        let pastas = self.import.folders.clone();
+        let ja_importadas: Vec<(String, String)> = self
+            .store
+            .matches
+            .iter()
+            .map(|m| (m.id.clone(), m.path.clone()))
+            .collect();
+        let (tx, rx) = channel();
+        self.import.running = true;
+        self.import.log.clear();
+        self.import_rx = Some(rx);
+        std::thread::spawn(move || {
+            let mut arquivos = Vec::new();
+            for pasta in &pastas {
+                let dir = std::path::Path::new(pasta);
+                if !dir.is_dir() {
+                    let _ = tx.send(ImportMsg::Log(format!("Pasta ignorada: {pasta}")));
+                    continue;
+                }
+                arquivos.extend(crate::demo::demos_in(dir));
+            }
+            arquivos.sort();
+            arquivos.dedup();
+            if arquivos.is_empty() {
+                let _ = tx.send(ImportMsg::Log("Nenhum arquivo .dem nessas pastas.".into()));
+                let _ = tx.send(ImportMsg::Done);
+                return;
+            }
+            let total = arquivos.len();
+            let mut lidas = 0usize;
+            for (indice, arquivo) in arquivos.iter().enumerate() {
+                let id = crate::demo::demo_id(arquivo);
+                let caminho = arquivo.to_string_lossy().to_string();
+                if ja_importadas.iter().any(|(oid, op)| oid == &id && op == &caminho) {
+                    continue;
+                }
+                match crate::demo::parse_file(arquivo) {
+                    Ok(record) => {
+                        lidas += 1;
+                        let _ = tx.send(ImportMsg::Parsed(Box::new(record)));
+                    }
+                    Err(err) => {
+                        let _ = tx.send(ImportMsg::Log(format!("[{}/{}] {}", indice + 1, total, err)));
+                    }
+                }
+            }
+            let _ = tx.send(ImportMsg::Log(format!("{lidas} de {total} demo(s) importada(s).")));
+            let _ = tx.send(ImportMsg::Done);
+        });
+    }
+
+    fn poll_import(&mut self) {
+        let Some(rx) = &self.import_rx else { return };
+        let mut done = false;
+        let mut mudou = false;
+        loop {
+            match rx.try_recv() {
+                Ok(ImportMsg::Log(texto)) => self.import.log.push(texto),
+                Ok(ImportMsg::Parsed(record)) => {
+                    mudou = true;
+                    self.store.upsert_match(*record);
+                }
+                Ok(ImportMsg::Done) => {
+                    done = true;
+                    break;
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    done = true;
+                    break;
+                }
+            }
+        }
+        if mudou {
+            if self.store.profile.steam_id == 0 {
+                if let Some(id) = self.store.steam_id_em_todas() {
+                    self.store.profile.steam_id = id;
+                    self.import.log.push(format!("SteamID {id} identificado pelo histórico de demos."));
+                }
+            }
+            self.mark_dirty();
+        }
+        if done {
+            self.import.running = false;
+            self.import_rx = None;
+        }
+    }
+
+    /// Aplica o resultado do login Steam (SteamID + CS Rating do GC) ao perfil.
+    fn poll_auth_app(&mut self) {
+        match steam_auth::poll_auth(&mut self.auth_state, &mut self.auth_rx) {
+            Some(AuthMsg::Success(profile)) => {
+                if let Some(sid) = profile.player() {
+                    self.store.profile.steam_id = sid.as_u64();
+                }
+                // Premier = rank_type 11 no GC; `rank` é o CS Rating (ex.: 14350).
+                // (profile.level() é o nível privado 1-40, não o rating.)
+                for rank in profile.ranks() {
+                    if rank.rank_type == Some(11) && rank.rank >= 1000 {
+                        self.store.profile.premier_rating = rank.rank;
+                    }
+                }
+                self.import.log.push("Login Steam concluído. CS Rating atualizado.".into());
+                self.mark_dirty();
+            }
+            Some(AuthMsg::Cancel(err)) => {
+                self.import.log.push(format!("Login Steam não concluído: {err}"));
+            }
+            Some(AuthMsg::Pending) | Some(AuthMsg::QrChallenge(_)) | None => {}
         }
     }
 
@@ -302,6 +466,27 @@ impl eframe::App for CoachApp {
                                 ui::dashboard::show(ui, &self.store, today, &mut self.tab);
                                 false
                             }
+                            Tab::Matches => {
+                                let action = ui::matches::show(
+                                    ui,
+                                    &mut self.store,
+                                    &mut self.import,
+                                    &mut self.selected_match,
+                                );
+                                match action {
+                                    Action::Importar => {
+                                        self.start_import();
+                                        true
+                                    }
+                                    Action::Remover(_) => true,
+                                    Action::Analisar(texto) => {
+                                        ui.ctx().copy_text(texto);
+                                        abrir_epaminondas();
+                                        false
+                                    }
+                                    Action::Nada => false,
+                                }
+                            }
                             Tab::Sessions => ui::sessions::show(
                                 ui,
                                 &mut self.store,
@@ -314,7 +499,9 @@ impl eframe::App for CoachApp {
                                 ui::progress::show(ui, &self.store, today);
                                 false
                             }
-                            Tab::Profile => ui::profile::show(ui, &mut self.store, today),
+                            Tab::Profile => {
+                                ui::profile::show(ui, &mut self.store, today, &self.auth_state)
+                            }
                         };
 
                         if changed {
@@ -323,11 +510,16 @@ impl eframe::App for CoachApp {
                     });
             });
 
+        self.poll_import();
+        self.poll_auth_app();
         self.save_if_needed();
 
         // Mantém o relógio do status atualizado sem redesenhar a cada frame.
         if self.last_save.is_some() || self.dirty {
             ctx.request_repaint_after(Duration::from_secs(1));
+        }
+        if self.import.running || self.auth_state.running {
+            ctx.request_repaint_after(Duration::from_millis(120));
         }
     }
 

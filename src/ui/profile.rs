@@ -5,11 +5,15 @@ use eframe::egui::{self, Ui};
 
 use crate::metrics;
 use crate::model::{Role, Store};
+use crate::steam_auth::AuthState;
 use crate::storage;
 use crate::ui::{card, section_title, ACCENT, GREEN, MUTED, RED};
 
-pub fn show(ui: &mut Ui, store: &mut Store, today: NaiveDate) -> bool {
+pub fn show(ui: &mut Ui, store: &mut Store, today: NaiveDate, auth: &AuthState) -> bool {
     let mut changed = false;
+
+    login_card(ui, store, auth);
+    ui.add_space(12.0);
 
     card(ui, |ui| {
         section_title(ui, "Jogador", "esses dados moldam o plano de treino");
@@ -40,6 +44,28 @@ pub fn show(ui: &mut Ui, store: &mut Store, today: NaiveDate) -> bool {
                             }
                         }
                     });
+                ui.end_row();
+
+                ui.label("SteamID64");
+                let mut sid_text = if store.profile.steam_id == 0 {
+                    String::new()
+                } else {
+                    store.profile.steam_id.to_string()
+                };
+                if ui
+                    .add(
+                        egui::TextEdit::singleline(&mut sid_text)
+                            .hint_text("7656119… (preenchido pelo login ou pelas demos)")
+                            .desired_width(220.0),
+                    )
+                    .changed()
+                {
+                    let parsed = sid_text.trim().parse::<u64>().unwrap_or(0);
+                    if parsed != store.profile.steam_id {
+                        store.profile.steam_id = parsed;
+                        changed = true;
+                    }
+                }
                 ui.end_row();
 
                 ui.label("Rating Premier");
@@ -214,8 +240,9 @@ pub fn show(ui: &mut Ui, store: &mut Store, today: NaiveDate) -> bool {
         );
         ui.label(
             egui::RichText::new(
-                "App local e offline. Não usa API do jogo, não lê arquivos do CS2 e não injeta \
-                 nada: você registra o que mediu e o app calcula evolução, benchmarks e o plano.",
+                "App local. Lê os arquivos .dem do CS2/GamersClub que você importar e, \
+                 se você fizer login com QR code, consulta seu perfil no Game Coordinator \
+                 da Steam para mostrar o CS Rating do Premier. Não injeta nada no jogo.",
             )
             .size(11.5)
             .color(MUTED),
@@ -228,4 +255,112 @@ pub fn show(ui: &mut Ui, store: &mut Store, today: NaiveDate) -> bool {
     });
 
     changed
+}
+
+/// Cartão do login Steam: QR code para escanear com o app Steam.
+/// Sem senha — o app recebe só o token da sessão aprovada no celular.
+fn login_card(ui: &mut Ui, store: &Store, auth: &AuthState) {
+    card(ui, |ui| {
+        section_title(
+            ui,
+            "Login Steam",
+            "escaneie com o app Steam para puxar SteamID e CS Rating do Premier",
+        );
+
+        if auth.running {
+            if auth.challenge_url.is_empty() {
+                ui.label(
+                    egui::RichText::new("Gerando QR code… conectando na Steam.")
+                        .size(12.5)
+                        .color(MUTED),
+                );
+            } else if let Some(tex) = qr_texture(ui, &auth.challenge_url) {
+                ui.horizontal(|ui| {
+                    ui.add(egui::Image::new((tex.id(), egui::vec2(190.0, 190.0))));
+                    ui.vertical(|ui| {
+                        ui.label(
+                            egui::RichText::new("1. Abra o app Steam no celular")
+                                .size(12.5)
+                                .strong(),
+                        );
+                        ui.label(
+                            egui::RichText::new("2. Toque na câmera (QR) e escaneie o código")
+                                .size(12.5)
+                                .strong(),
+                        );
+                        ui.label(
+                            egui::RichText::new("3. Aprove o acesso na tela do celular")
+                                .size(12.5)
+                                .strong(),
+                        );
+                        ui.add_space(6.0);
+                        ui.label(
+                            egui::RichText::new(
+                                "Sem senha: quem aprova é o app oficial da Steam.",
+                            )
+                            .size(11.5)
+                            .color(MUTED),
+                        );
+                    });
+                });
+            }
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new(&auth.last_msg).size(11.5).color(MUTED));
+        } else if store.profile.steam_id != 0 {
+            ui.label(
+                egui::RichText::new(format!(
+                    "Conta vinculada · SteamID {} · Premier CS Rating {}",
+                    store.profile.steam_id, store.profile.premier_rating
+                ))
+                .size(12.5)
+                .color(GREEN),
+            );
+            ui.label(
+                egui::RichText::new(
+                    "O app destaca você automaticamente nas partidas importadas.",
+                )
+                .size(11.5)
+                .color(MUTED),
+            );
+        } else {
+            ui.label(egui::RichText::new(&auth.last_msg).size(12.0).color(RED));
+            ui.label(
+                egui::RichText::new(
+                    "Sem login dá para usar tudo: importe as demos e o app descobre \
+                     seu SteamID pelo histórico. O login só atualiza o CS Rating.",
+                )
+                .size(11.5)
+                .color(MUTED),
+            );
+        }
+    });
+}
+
+/// Gera (e cacheia na memória temporária da UI) a textura do QR code.
+fn qr_texture(ui: &Ui, url: &str) -> Option<egui::TextureHandle> {
+    let id = egui::Id::new("steam_qr_login");
+    if let Some((cached_url, tex)) =
+        ui.data(|d| d.get_temp::<(String, egui::TextureHandle)>(id))
+    {
+        if cached_url == url {
+            return Some(tex);
+        }
+    }
+
+    let code = qrcode::QrCode::new(url.as_bytes()).ok()?;
+    let img = code
+        .render::<image::Luma<u8>>()
+        .dark_color(image::Luma([0u8]))
+        .light_color(image::Luma([255u8]))
+        .quiet_zone(true)
+        .module_dimensions(6, 6)
+        .build();
+    let rgba = image::DynamicImage::ImageLuma8(img).to_rgba8();
+    let (width, height) = (rgba.width() as usize, rgba.height() as usize);
+    let color = egui::ColorImage::from_rgba_unmultiplied([width, height], &rgba);
+    let tex = ui
+        .ctx()
+        .load_texture("steam-qr", color, egui::TextureOptions::NEAREST);
+    ui.data_mut(|d| d.insert_temp(id, (url.to_string(), tex.clone())));
+    Some(tex)
 }

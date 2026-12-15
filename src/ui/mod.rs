@@ -4,6 +4,7 @@
 //! aba invente um estilo diferente de barra ou card.
 
 pub mod dashboard;
+pub mod matches;
 pub mod plan;
 pub mod profile;
 pub mod progress;
